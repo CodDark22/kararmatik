@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>KararMatik v2.0 - Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        body { 
+            background-color: #0f0f0f; 
+            color: #00ff88; 
+            font-family: 'Segoe UI', sans-serif;
+            display: flex; justify-content: center; align-items: flex-start;
+            min-height: 100vh; margin: 0; padding-top: 50px;
+        }
+        .container {
+            background: #1a1a1a; padding: 30px; border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.2);
+            text-align: center; width: 400px;
+        }
+        input {
+            padding: 12px; width: 65%; border: 2px solid #00ff88;
+            background: #000; color: white; border-radius: 8px; outline: none;
+        }
+        .btn {
+            padding: 12px 20px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        .ekle-btn { background: #00ff88; color: black; }
+        .karar-btn { 
+            background: #ffeb3b; width: 100%; margin-top: 20px; font-size: 18px; 
+        }
+        .btn:hover { transform: scale(1.05); opacity: 0.9; }
+        
+        ul { list-style: none; padding: 0; margin-top: 20px; }
+        li { 
+            background: #252525; margin: 5px 0; padding: 10px; 
+            border-radius: 8px; border-left: 5px solid #00ff88;
+            display: flex; justify-content: space-between;
+        }
+        .sil-btn { color: #ff4444; cursor: pointer; font-weight: bold; }
+
+        #sonuc { 
+            font-size: 28px; margin-top: 25px; color: #ffeb3b;
+            min-height: 40px; font-weight: bold;
+        }
+
+        /* Geçmiş Bölümü */
+        .gecmis-panel {
+            margin-top: 30px; border-top: 1px solid #333; padding-top: 20px;
+            text-align: left; font-size: 14px; color: #aaa;
+        }
+        .gecmis-item { color: #00ff88; border-bottom: 1px solid #222; padding: 5px 0; }
+
+        /* Animasyon */
+        .salla { animation: shake 0.5s infinite; }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            20% { transform: translate(-1px, -2px) rotate(-1deg); }
+            50% { transform: translate(-3px, 0px) rotate(1deg); }
+            100% { transform: translate(1px, -1px) rotate(0deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎯 KararMatik <small style="font-size: 12px;">v2.0</small></h1>
+    
+    <div>
+        <input type="text" id="secenekInput" placeholder="Bir seçenek ekle...">
+        <button class="btn ekle-btn" onclick="ekle()">EKLE</button>
+    </div>
+    
+    <ul id="liste"></ul>
+    
+    <button class="btn karar-btn" onclick="kararVer()">ŞANSINI DENE!</button>
+    
+    <div id="sonuc"></div>
+
+    <div class="gecmis-panel">
+        <strong>📜 Son Kararlar:</strong>
+        <div id="gecmisListe"></div>
+    </div>
+</div>
+
+<script>
+    let secenekler = [];
+
+    function ekle() {
+        let input = document.getElementById("secenekInput");
+        let v = input.value.trim();
+        if(v !== "") {
+            secenekler.push(v);
+            renderListe();
+            input.value = "";
+            input.focus();
+        }
+    }
+
+    function sil(index) {
+        secenekler.splice(index, 1);
+        renderListe();
+    }
+
+    function renderListe() {
+        let ul = document.getElementById("liste");
+        ul.innerHTML = "";
+        secenekler.forEach((s, index) => {
+            ul.innerHTML += `<li>${s} <span class="sil-btn" onclick="sil(${index})">✕</span></li>`;
+        });
+    }
+
+    async function kararVer() {
+        if(secenekler.length < 2) {
+            alert("En az 2 seçenek lazım!");
+            return;
+        }
+
+        let sonucDiv = document.getElementById("sonuc");
+        sonucDiv.textContent = "Kader belirleniyor...";
+        sonucDiv.classList.add("salla");
+
+        const response = await fetch('/karar-ver', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({secenekler: secenekler})
+        });
+        const data = await response.json();
+
+        setTimeout(() => {
+            sonucDiv.classList.remove("salla");
+            sonucDiv.textContent = "🏆 " + data.kazanan;
+            
+            // KONFETİ EFEKTİ (Seçenek C)
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#00ff88', '#ffeb3b', '#ffffff']
+            });
+
+            // GEÇMİŞE EKLE (Seçenek B)
+            gecmiseEkle(data.kazanan);
+        }, 1000);
+    }
+
+    function gecmiseEkle(isim) {
+        let gecmisDiv = document.getElementById("gecmisListe");
+        let yeniKayit = document.createElement("div");
+        yeniKayit.className = "gecmis-item";
+        let zaman = new Date().toLocaleTimeString();
+        yeniKayit.innerHTML = `<span>[${zaman}]</span> ${isim}`;
+        gecmisDiv.prepend(yeniKayit); // En üste ekle
+    }
+
+    // Enter desteği
+    document.getElementById("secenekInput").addEventListener("keypress", (e) => {
+        if(e.key === "Enter") ekle();
+    });
+</script>
+
+</body>
+</html>
